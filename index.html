@@ -48,7 +48,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #inv button.on{border-color:var(--gold);background:rgba(139,92,246,.75)}
 #inv svg,.shop svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(21,24,33,.45);z-index:5;overflow:auto}
-#ov[hidden],.card[hidden],#menu[hidden],#mp[hidden],#go[hidden],#go2[hidden]{display:none}
+#ov[hidden],.card[hidden],#menu[hidden],#mp[hidden],#go[hidden],#go2[hidden],#go3[hidden]{display:none}
 .card{background:#151821;color:#fff;border-radius:14px;padding:22px 24px;max-width:390px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08)}
 .card h1{font:800 34px/1.05 Montserrat,sans-serif;margin:0 0 10px;letter-spacing:-.02em}
 .card h1 span{color:var(--acc)}
@@ -120,7 +120,7 @@ input:focus{outline:none;border-color:var(--acc)}
     <small id="mpmsg">Создай комнату и скажи друзьям код — или введи код друга.</small>
    </div>
   </div>
-  <div class="btns"><button id="go" disabled>Загрузка…</button><button id="go2" class="alt" hidden>Магазин</button></div>
+  <div class="btns"><button id="go" disabled>Загрузка…</button><button id="go2" class="alt" hidden>Магазин</button><button id="go3" class="alt" hidden>На старт этажа</button></div>
   <small id="ovs"></small>
  </div>
  <div class="card" id="shopc" hidden>
@@ -130,10 +130,10 @@ input:focus{outline:none;border-color:var(--acc)}
   <button id="shopx" class="alt">Назад</button>
  </div>
 </div>
-<script>window.TT_VER="5"</script>
-<script src="three.min.js?v=5"></script>
-<script src="mqtt.min.js?v=5"></script>
-<script src="net.js?v=5"></script>
+<script>window.TT_VER="6"</script>
+<script src="three.min.js?v=6"></script>
+<script src="mqtt.min.js?v=6"></script>
+<script src="net.js?v=6"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -405,13 +405,14 @@ $('mute').addEventListener('click',()=>{au();muted=!muted;if(master)master.gain.
 
 /* ---------- ui ---------- */
 let goAct=null,tt=0;
-function show(t,p,b,act,s,shopBtn){$('shopc').hidden=true;$('main').hidden=false;$('menu').hidden=true;$('go').hidden=false;$('go').disabled=false;$('go2').hidden=!shopBtn;
+function show(t,p,b,act,s,shopBtn,resetBtn){$('shopc').hidden=true;$('main').hidden=false;$('menu').hidden=true;$('go').hidden=false;$('go').disabled=false;$('go2').hidden=!shopBtn;$('go3').hidden=!resetBtn;
  $('ovt').textContent=t;$('ovp').textContent=p;$('go').textContent=b;$('ovs').textContent=s||'';goAct=act;$('ov').hidden=false}
 function showMenu(){$('shopc').hidden=true;$('main').hidden=false;$('ovt').innerHTML='the<span>tower</span>';$('ovp').textContent='Двенадцать этажей, каждый раз в новом порядке. Красное убивает. За пройденные этажи начисляются монеты — до 7 за башню.';
- $('ovs').textContent=(best?'Рекорд: '+fmt(best)+'. ':'')+'Левая половина экрана — идти, правая — камера.';$('menu').hidden=false;$('go').hidden=true;$('go2').hidden=true;$('ov').hidden=false}
+ $('go3').hidden=true;$('ovs').textContent=(best?'Рекорд: '+fmt(best)+'. ':'')+'Левая половина экрана — идти, правая — камера.';$('menu').hidden=false;$('go').hidden=true;$('go2').hidden=true;$('ov').hidden=false}
 $('go').addEventListener('click',()=>{au();$('ov').hidden=true;const a=goAct;goAct=null;a&&a()});
 function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>$('toast').style.opacity=0,1600)}
-function pause(){if(mode!=='play')return;mode='pause';show('Пауза','Время стоит. Этаж '+(cp+1)+' из '+N+'.','Продолжить',()=>{mode='play'},'',true)}
+function pause(){if(mode!=='play')return;mode='pause';show('Пауза','Время стоит. Этаж '+(cp+1)+' из '+N+'.','Продолжить',()=>{mode='play'},'Застрял? «На старт этажа» вернёт к началу этого этажа.',true,true)}
+$('go3').addEventListener('click',()=>{au();spawn(cp);$('ov').hidden=true;goAct=null;mode='play';toast('Этаж '+(cp+1)+' · '+STAGES[order[Math.min(cp,N-1)]].name)});
 $('pause').addEventListener('click',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(ac)ac.suspend().catch(()=>{})}else if(ac)ac.resume().catch(()=>{})});
 
@@ -501,7 +502,7 @@ function update(dt){
  for(const b of boxes)if(b.kill&&!(b.laser&&shieldOn())&&ov(b,pl.x,pl.y,pl.z,.02)){hurt();return}
  if(pl.g&&pl.g.floor!==undefined){const k=pl.g.floor;if(k===cp+1)reach(k);else if(k>cp+1){toast('Этажи проходятся по порядку');spawn(cp)}}
  if(pl.y>(cp+1)*H+4)spawn(cp);
- if(pl.y<-3)spawn(cp);
+ if(pl.y<cp*H-1.5||pl.y<-3){toast('Обратно на старт этажа');sfx.die();spawn(cp)}
 }
 function win(){mode='win';finT=+tm.toFixed(1);sendP(true);sfx.win();const nb=!best||finT<best;if(nb){best=finT;try{localStorage.setItem('thetower-best',String(finT))}catch(e){}}
  show('Вершина','Время '+fmt(finT)+'. Монет за башню: '+earned+', всего '+wallet.coins+'.'+(nb?' Новый рекорд.':''),'Новая башня',code?()=>startRound(maxRound()>round?maxRound():round+1):newGame,code?'Для всей комнаты: друзья увидят кнопку «Новая башня».':'Пружина — 14 монет, щит от лазеров — 21, значки — по 7.',true)}
