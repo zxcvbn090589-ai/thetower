@@ -1,82 +1,61 @@
-/* thetower — игра вдвоём без Claude: прямое соединение телефонов (WebRTC через PeerJS).
-   Первый вошедший в комнату становится хостом и пересылает движения всем остальным.
-   Если хост ушёл, его место занимает кто-то из оставшихся. */
+/* thetower — игра с друзьями без Claude.
+   Телефоны обмениваются движениями через публичные MQTT-серверы по защищённому веб-соединению (wss),
+   а не напрямую (WebRTC часто режется провайдерами). Игра подключается сразу к нескольким серверам:
+   пока у двух игроков работает хотя бы один общий, они видят друг друга. */
 (function(){
- const PFX='thetower-v1-';
- const OPTS=Object.assign({debug:0},window.PEER_OPTS||{});
- const rid=()=>Math.random().toString(36).slice(2,10);
+ const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+ const PFX='thetower/v1/';
+ const rid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
 
  function NetRoom(name){
-  this.hostId=PFX+name.replace(/[^a-z0-9-]/gi,'');
-  this.me=rid();this.mine=null;this.list=new Map();this.cbs=new Set();
-  this.peer=null;this.conns=new Map();this.host=null;this.isHost=false;this.closed=false;this.tick=0;
+  this.base=PFX+String(name).replace(/[^a-z0-9-]/gi,'').toLowerCase();
+  this.me=rid();this.seq=0;this.mine=null;this.list=new Map();this.cbs=new Set();this.cl=[];this.closed=false;this.dirty=false;this.lastPub=0;
  }
- NetRoom.prototype.emit=function(){const ps=this.peers();for(const cb of this.cbs){try{cb({peers:ps})}catch(e){}}};
- NetRoom.prototype.peers=function(){const out=[];for(const[id,v]of this.list)if(id!==this.me)out.push({peer:id,sameTab:false,kind:'viewer',presence:v.p});return out};
  NetRoom.prototype.start=function(){
   const self=this;
   return new Promise((res,rej)=>{
-   let done=false;const fin=(ok,e)=>{if(done)return;done=true;clearTimeout(to);ok?res():rej(e)};
-   const to=setTimeout(()=>fin(false,new Error('timeout')),12000);
-   const tryHost=()=>{
-    const p=new Peer(self.hostId,OPTS);self.peer=p;
-    p.on('open',()=>{self.becomeHost();fin(true)});
-    p.on('error',e=>{
-     if(e&&e.type==='unavailable-id'){p.destroy();tryClient()}
-     else if(!done)fin(false,e);
-     else if(e&&/network|server-error|socket/.test(e.type||''))self.recover();
-    });
-   };
-   const tryClient=()=>{
-    const p=new Peer(OPTS);self.peer=p;
-    p.on('open',()=>{self.connectHost().then(()=>fin(true),e=>fin(false,e))});
-    p.on('error',e=>{if(e&&e.type==='peer-unavailable'&&!done){p.destroy();setTimeout(tryHost,300+Math.random()*900)}else if(!done)fin(false,e);else self.recover()});
-   };
-   tryHost();
+   let up=0,failed=0,done=false;
+   const to=setTimeout(()=>{if(!done){done=true;self.leave();rej(new Error('no broker'))}},12000);
+   BROKERS.forEach((url,i)=>{
+    let c;try{c=mqtt.connect(url,{clientId:'tt_'+self.me+'_'+i,clean:true,connectTimeout:9000,reconnectPeriod:3000,keepalive:30,
+     will:{topic:self.base+'/'+self.me,payload:'',qos:0,retain:false}})}catch(e){failed++;return}
+    self.cl.push(c);let first=true;
+    c.on('connect',()=>{c.subscribe(self.base+'/+',{qos:0},err=>{if(err)return;self.pub(true);if(first){first=false;up++;if(!done){done=true;clearTimeout(to);res()}}})});
+    c.on('message',(t,buf)=>self.onMsg(t,buf));
+    c.on('error',()=>{});
+   });
+   if(failed===BROKERS.length){done=true;clearTimeout(to);rej(new Error('no mqtt'))}
+  }).then(()=>{
+   this.iv=setInterval(()=>{
+    const now=Date.now();for(const[id,v]of this.list)if(now-v.t>7000){this.list.delete(id);this.dirty=true}
+    if(this.mine&&now-this.lastPub>1000)this.pub(true);
+    if(this.dirty){this.dirty=false;this.emit()}
+   },90);
   });
  };
- NetRoom.prototype.becomeHost=function(){
-  const self=this;this.isHost=true;this.host=null;
-  this.peer.on('connection',c=>{
-   c.on('open',()=>self.conns.set(c.peer,c));
-   c.on('data',d=>{if(d&&d.t==='p'&&typeof d.id==='string'&&d.p&&typeof d.p==='object'){self.list.set(d.id,{p:d.p,t:Date.now(),c:c.peer})}});
-   const drop=()=>{self.conns.delete(c.peer);for(const[id,v]of self.list)if(v.c===c.peer)self.list.delete(id);self.emit()};
-   c.on('close',drop);c.on('error',drop);
-  });
-  this.peer.on('disconnected',()=>{if(!self.closed)try{self.peer.reconnect()}catch(e){}});
-  clearInterval(this.iv);
-  this.iv=setInterval(()=>{
-   if(self.mine)self.list.set(self.me,{p:self.mine,t:Date.now(),c:''});
-   const now=Date.now();for(const[id,v]of self.list)if(id!==self.me&&now-v.t>8000)self.list.delete(id);
-   const arr=[];for(const[id,v]of self.list)arr.push({id,p:v.p});
-   const msg={t:'all',list:arr};
-   for(const c of self.conns.values()){try{if(c.open)c.send(msg)}catch(e){}}
-   self.emit();
-  },80);
+ NetRoom.prototype.onMsg=function(t,buf){
+  const id=t.slice(t.lastIndexOf('/')+1);if(!id||id===this.me)return;
+  if(!buf||!buf.length){if(this.list.delete(id))this.dirty=true;return}
+  let m;try{m=JSON.parse(new TextDecoder().decode(buf))}catch(e){return}
+  if(!m||typeof m.s!=='number'||!m.p||typeof m.p!=='object')return;
+  const o=this.list.get(id);if(o&&m.s<=o.s&&m.s>o.s-1e5){o.t=Date.now();return}
+  this.list.set(id,{p:m.p,s:m.s,t:Date.now()});this.dirty=true;
  };
- NetRoom.prototype.connectHost=function(){
-  const self=this;
-  return new Promise((res,rej)=>{
-   const c=self.peer.connect(self.hostId,{serialization:'json'});self.host=c;let ok=false;
-   const t=setTimeout(()=>{if(!ok)rej(new Error('host timeout'))},9000);
-   c.on('open',()=>{ok=true;clearTimeout(t);self.isHost=false;res();self.push()});
-   c.on('data',d=>{if(!d||d.t!=='all'||!Array.isArray(d.list))return;self.list.clear();for(const e of d.list)if(e&&typeof e.id==='string'&&e.p&&typeof e.p==='object')self.list.set(e.id,{p:e.p,t:Date.now()});self.emit()});
-   const lost=()=>{if(self.host!==c)return;self.host=null;if(ok)self.recover()};
-   c.on('close',lost);c.on('error',lost);
-  });
+ NetRoom.prototype.pub=function(force){
+  if(!this.mine||this.closed)return;const now=Date.now();if(!force&&now-this.lastPub<110)return;this.lastPub=now;
+  const msg=JSON.stringify({s:++this.seq,p:this.mine});
+  for(const c of this.cl)if(c.connected){try{c.publish(this.base+'/'+this.me,msg,{qos:0,retain:false})}catch(e){}}
  };
- NetRoom.prototype.recover=function(){
-  if(this.closed||this.recovering)return;this.recovering=true;const self=this;
-  for(const[id]of this.list)if(id!==this.me)this.list.delete(id);this.emit();
-  try{this.peer&&this.peer.destroy()}catch(e){}
-  clearInterval(this.iv);this.conns.clear();
-  setTimeout(()=>{self.start().then(()=>{self.recovering=false},()=>{self.recovering=false;setTimeout(()=>self.recover(),2000)})},200+Math.random()*1200);
- };
- NetRoom.prototype.push=function(){if(!this.isHost&&this.host&&this.host.open&&this.mine){try{this.host.send({t:'p',id:this.me,p:this.mine})}catch(e){}}};
- NetRoom.prototype.presence=function(p){this.mine=p;this.push();return Promise.resolve()};
+ NetRoom.prototype.emit=function(){const ps=this.peers();for(const cb of this.cbs){try{cb({peers:ps})}catch(e){}}};
+ NetRoom.prototype.peers=function(){const out=[];for(const[id,v]of this.list)out.push({peer:id,sameTab:false,kind:'viewer',presence:v.p});return out};
+ NetRoom.prototype.presence=function(p){this.mine=p;this.pub(false);return Promise.resolve()};
  NetRoom.prototype.onPeers=function(cb){this.cbs.add(cb);return()=>this.cbs.delete(cb)};
- NetRoom.prototype.leave=function(){this.closed=true;clearInterval(this.iv);this.cbs.clear();try{this.peer&&this.peer.destroy()}catch(e){}return Promise.resolve()};
+ NetRoom.prototype.leave=function(){
+  if(this.closed)return Promise.resolve();this.closed=true;clearInterval(this.iv);this.cbs.clear();
+  for(const c of this.cl){try{if(c.connected)c.publish(this.base+'/'+this.me,'',{qos:0});c.end(false)}catch(e){}}
+  return Promise.resolve();
+ };
 
- const room={join:async name=>{if(!window.Peer)throw new Error('no peerjs');const r=new NetRoom(String(name));await r.start();return r}};
+ const room={join:async name=>{if(!window.mqtt)throw new Error('no mqtt');const r=new NetRoom(name);await r.start();return r}};
  window.claude={use:async n=>n==='room'?room:null};
 })();
