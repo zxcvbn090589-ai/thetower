@@ -3,7 +3,7 @@
    а не напрямую (WebRTC часто режется провайдерами). Игра подключается сразу к нескольким серверам:
    пока у двух игроков работает хотя бы один общий, они видят друг друга. */
 (function(){
- const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+ const BROKERS=[['wss://broker.emqx.io:8084/mqtt'],['wss://public.cloud.shiftr.io:443',{username:'public',password:'public'}],['wss://broker.hivemq.com:8884/mqtt'],['wss://test.mosquitto.org:8081/mqtt']];
  const PFX='thetower/v1/';
  const rid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
 
@@ -16,9 +16,9 @@
   return new Promise((res,rej)=>{
    let up=0,failed=0,done=false;
    const to=setTimeout(()=>{if(!done){done=true;self.leave();rej(new Error('no broker'))}},12000);
-   BROKERS.forEach((url,i)=>{
-    let c;try{c=mqtt.connect(url,{clientId:'tt_'+self.me+'_'+i,clean:true,connectTimeout:9000,reconnectPeriod:3000,keepalive:30,
-     will:{topic:self.base+'/'+self.me,payload:'',qos:0,retain:false}})}catch(e){failed++;return}
+   BROKERS.forEach(([url,extra],i)=>{
+    let c;try{c=mqtt.connect(url,Object.assign({clientId:'tt_'+self.me+'_'+i,clean:true,connectTimeout:9000,reconnectPeriod:3000,keepalive:30,
+     will:{topic:self.base+'/'+self.me,payload:'',qos:0,retain:false}},extra||{}))}catch(e){failed++;return}
     self.cl.push(c);let first=true;
     c.on('connect',()=>{c.subscribe(self.base+'/+',{qos:0},err=>{if(err)return;self.pub(true);if(first){first=false;up++;if(!done){done=true;clearTimeout(to);res()}}})});
     c.on('message',(t,buf)=>self.onMsg(t,buf));
@@ -48,6 +48,7 @@
  };
  NetRoom.prototype.emit=function(){const ps=this.peers();for(const cb of this.cbs){try{cb({peers:ps})}catch(e){}}};
  NetRoom.prototype.peers=function(){const out=[];for(const[id,v]of this.list)out.push({peer:id,sameTab:false,kind:'viewer',presence:v.p});return out};
+ NetRoom.prototype.status=function(){let n=0;for(const c of this.cl)if(c.connected)n++;return'связь: '+n+' из '+BROKERS.length+' серв. · версия '+(window.TT_VER||'')};
  NetRoom.prototype.presence=function(p){this.mine=p;this.pub(false);return Promise.resolve()};
  NetRoom.prototype.onPeers=function(cb){this.cbs.add(cb);return()=>this.cbs.delete(cb)};
  NetRoom.prototype.leave=function(){

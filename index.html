@@ -130,9 +130,10 @@ input:focus{outline:none;border-color:var(--acc)}
   <button id="shopx" class="alt">Назад</button>
  </div>
 </div>
-<script src="three.min.js"></script>
-<script src="mqtt.min.js"></script>
-<script src="net.js"></script>
+<script>window.TT_VER="4"</script>
+<script src="three.min.js?v=4"></script>
+<script src="mqtt.min.js?v=4"></script>
+<script src="net.js?v=4"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -552,6 +553,7 @@ function drawBoard(){
  rows.sort((a,b)=>{const fa=a.ft!=null,fb=b.ft!=null;if(fa!==fb)return fa?-1:1;return fa?a.ft-b.ft:b.fl-a.fl});
  b.textContent='';for(const r of rows.slice(0,8)){const d=document.createElement('div'),i=document.createElement('i'),s=document.createElement('span'),e=document.createElement('em');i.style.background=r.col;s.textContent=r.name;e.textContent=r.ft!=null?fmt(r.ft)+' ✓':'эт. '+Math.min(N,r.fl+1);d.append(i,s,e);b.append(d)}
  if(rows.length===1){const d=document.createElement('div');d.textContent='Ждём друзей… код '+code;d.style.opacity=.8;b.append(d)}
+ if(nroom&&nroom.status){const d=document.createElement('div');d.textContent=nroom.status();d.style.cssText='opacity:.6;font-size:.85em';b.append(d)}
 }
 $('solo').addEventListener('click',()=>{au();getNick();newGame()});
 $('friends').addEventListener('click',()=>{au();$('mp').hidden=false;if(room===null)mpmsg(NOROOM);$('code').focus({preventScroll:true})});
