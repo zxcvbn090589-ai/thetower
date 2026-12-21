@@ -72,6 +72,22 @@ input:focus{outline:none;border-color:var(--acc)}
 .shop p{margin:0}.shop b{display:block;font-size:14px}.shop span{display:block;font-size:12px;color:#9a9fb2;line-height:1.3}
 .shop button{min-height:38px;padding:0 12px;font-size:13px;white-space:nowrap}
 #wal{font:800 20px Montserrat,sans-serif;margin-bottom:10px}
+@media (min-width:700px) and (min-height:700px), (min-width:1000px) and (min-height:600px){
+ #hud{gap:8px;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 18px) 0 calc(env(safe-area-inset-left) + 20px)}
+ .chip{font-size:17px;padding:10px 15px;border-radius:10px}
+ #hud button{width:52px;height:52px;border-radius:10px}#hud button svg{width:22px;height:22px}#hud #newr{font-size:16px;padding:0 16px}
+ #board{top:calc(env(safe-area-inset-top) + 82px);right:calc(env(safe-area-inset-right) + 18px);font-size:15px;padding:9px 14px;min-width:190px}#board i{width:10px;height:10px}
+ #bar{left:calc(env(safe-area-inset-left) + 22px);width:8px;height:44vh}#bar i{left:-6px;width:20px;height:20px}#bar b{left:-4px;width:16px}
+ #toast{font-size:30px;padding:12px 22px;border-radius:12px}
+ #joy{width:170px;height:170px;margin:-85px 0 0 -85px}#joy i{width:70px;height:70px;margin:-35px 0 0 -35px}
+ #hintL{left:calc(env(safe-area-inset-left) + 70px);bottom:calc(env(safe-area-inset-bottom) + 80px);width:160px;height:160px;font-size:14px}
+ #jump{right:calc(env(safe-area-inset-right) + 60px);bottom:calc(env(safe-area-inset-bottom) + 80px);width:124px;height:124px}#jump svg{width:46px;height:46px}
+ #inv{gap:10px;bottom:calc(env(safe-area-inset-bottom) + 22px)}#inv button{width:66px;height:66px;border-radius:14px}#inv svg{width:32px;height:32px}
+ .card{max-width:480px;padding:30px 34px;border-radius:18px}.card h1{font-size:46px}.card p{font-size:17px}.card button{min-height:56px;font-size:18px;border-radius:12px}
+ .card small{font-size:14px}.fld{font-size:14px}input{min-height:56px;font-size:19px}
+ .shop>div{grid-template-columns:54px minmax(0,1fr) auto;padding:10px 12px}.shop>div>i{width:54px;height:54px}.shop svg{width:30px;height:30px}.shop b{font-size:17px}.shop span{font-size:14px}.shop button{min-height:46px;font-size:16px}
+ #wal{font-size:26px}
+}
 @media (orientation:landscape) and (max-height:440px){.card{padding:14px 18px}.card h1{font-size:26px}.card p{margin-bottom:10px;font-size:13px}#jump{width:78px;height:78px}.shop span{display:none}}
 </style>
 </head>
@@ -184,7 +200,8 @@ const killMat=new TH.MeshLambertMaterial({map:tex('kill','#ff2b2b','#ff7070'),em
 const laserMat=new TH.MeshLambertMaterial({map:tex('kill','#ff2b2b','#ff7070'),emissive:'#b00000',transparent:true});
 
 /* ---------- renderer ---------- */
-const ren=new TH.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));document.body.prepend(ren.domElement);
+const TABQ=matchMedia('(min-width:700px) and (min-height:700px), (min-width:1000px) and (min-height:600px)');const isTab=()=>TABQ.matches;
+const ren=new TH.WebGLRenderer({antialias:true});const dprCap=()=>Math.min(devicePixelRatio||1,innerWidth*innerHeight>650000?1.5:2);ren.setPixelRatio(dprCap());document.body.prepend(ren.domElement);
 const scene=new TH.Scene(),cam=new TH.PerspectiveCamera(70,1,.1,600);
 {const c=document.createElement('canvas');c.width=2;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#3d8fe8');gr.addColorStop(.6,'#8cc7ff');gr.addColorStop(1,'#e3f2ff');g.fillStyle=gr;g.fillRect(0,0,2,256);scene.background=new TH.CanvasTexture(c)}
 scene.fog=new TH.Fog('#cfe6ff',70,260);
@@ -192,7 +209,8 @@ scene.add(new TH.HemisphereLight(0xffffff,0x7a9a6a,.85));const sun=new TH.Direct
 {const gnd=new TH.Mesh(new TH.CircleGeometry(400,48),lam('#5fae4f'));gnd.rotation.x=-Math.PI/2;gnd.position.y=-1;scene.add(gnd);
  const cm=lam('#ffffff','#9aa8b8');for(let i=0;i<26;i++){const a=i*2.4,d=90+(i*37)%90,cl=new TH.Group();for(let j=0;j<3;j++){const b=new TH.Mesh(new TH.BoxGeometry(10+j*3,3+j,6+j*2),cm);b.position.set(j*5-5,j%2,0);cl.add(b)}cl.position.set(Math.cos(a)*d,30+(i*13)%90,Math.sin(a)*d);cl.rotation.y=a;scene.add(cl)}
  const hm=[lam('#4f9a43'),lam('#3f8a3a')];for(let i=0;i<18;i++){const a=i/18*6.283,h=new TH.Mesh(new TH.ConeGeometry(30+(i*7)%20,20+(i*11)%25,5),hm[i%2]);h.position.set(Math.cos(a)*230,6,Math.sin(a)*230);scene.add(h)}}
-function resize(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?82:68;cam.updateProjectionMatrix()}
+let camD=7;
+function resize(){const w=innerWidth,h=innerHeight,a=w/h;ren.setPixelRatio(dprCap());ren.setSize(w,h,false);cam.aspect=a;cam.fov=a<.6?82:a<1?72:isTab()?62:68;camD=isTab()?6:7;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
 /* ---------- world ---------- */
@@ -403,8 +421,8 @@ cv.addEventListener('pointerdown',e=>{au();if(mode!=='play')return;
  else if(!look)look={id:e.pointerId,x:e.clientX,y:e.clientY};
  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{
- if(joy&&e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const d=Math.hypot(dx,dy),mx=50;if(d>mx){dx*=mx/d;dy*=mx/d}jx=dx/mx;jy=-dy/mx;$('joy').firstElementChild.style.transform='translate('+dx+'px,'+dy+'px)'}
- else if(look&&e.pointerId===look.id){const k=e.pointerType==='mouse'?.006:.008;yaw-=(e.clientX-look.x)*k;pitch=Math.max(-.15,Math.min(1.2,pitch+(e.clientY-look.y)*k));look.x=e.clientX;look.y=e.clientY}});
+ if(joy&&e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const d=Math.hypot(dx,dy),mx=isTab()?72:50;if(d>mx){dx*=mx/d;dy*=mx/d}jx=dx/mx;jy=-dy/mx;$('joy').firstElementChild.style.transform='translate('+dx+'px,'+dy+'px)'}
+ else if(look&&e.pointerId===look.id){const k=e.pointerType==='mouse'?.006:isTab()?.0058:.008;yaw-=(e.clientX-look.x)*k;pitch=Math.max(-.15,Math.min(1.2,pitch+(e.clientY-look.y)*k));look.x=e.clientX;look.y=e.clientY}});
 function endP(e){if(joy&&e.pointerId===joy.id){joy=null;jx=jy=0;$('joy').style.display='none';$('joy').firstElementChild.style.transform=''}if(look&&e.pointerId===look.id)look=null}
 cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
 const jb=$('jump');
@@ -552,7 +570,7 @@ function frame(dt){
  if(clock-nearT>.5){nearT=clock;near=solids.filter(m=>Math.abs(m.position.y-pl.y)<16||m.userData.h>20)}
  let sy=-99;for(const b of boxes){if(b.kill||b.ghost||b.off)continue;if(pl.x>b.min[0]&&pl.x<b.max[0]&&pl.z>b.min[2]&&pl.z<b.max[2]&&b.max[1]<=pl.y+.05&&b.max[1]>sy)sy=b.max[1]}
  shadow.visible=sy>-90;if(shadow.visible){shadow.position.set(pl.x,sy+.02,pl.z);const s=Math.max(.35,1-(pl.y-sy)*.08);shadow.scale.set(s,s,s)}
- tgt.set(pl.x,pl.y+1.5,pl.z);let d=7;
+ tgt.set(pl.x,pl.y+1.5,pl.z);let d=camD;
  dir.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
  ray.set(tgt,dir);ray.far=d;const hit=ray.intersectObjects(near,false)[0];if(hit)d=Math.max(1.1,hit.distance-.35);
  cam.position.copy(tgt).addScaledVector(dir,d);cam.lookAt(tgt);
