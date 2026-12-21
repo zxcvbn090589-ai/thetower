@@ -130,10 +130,10 @@ input:focus{outline:none;border-color:var(--acc)}
   <button id="shopx" class="alt">Назад</button>
  </div>
 </div>
-<script>window.TT_VER="6"</script>
-<script src="three.min.js?v=6"></script>
-<script src="mqtt.min.js?v=6"></script>
-<script src="net.js?v=6"></script>
+<script>window.TT_VER="7"</script>
+<script src="three.min.js?v=7"></script>
+<script src="mqtt.min.js?v=7"></script>
+<script src="net.js?v=7"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -405,7 +405,7 @@ $('mute').addEventListener('click',()=>{au();muted=!muted;if(master)master.gain.
 
 /* ---------- ui ---------- */
 let goAct=null,tt=0;
-function show(t,p,b,act,s,shopBtn,resetBtn){$('shopc').hidden=true;$('main').hidden=false;$('menu').hidden=true;$('go').hidden=false;$('go').disabled=false;$('go2').hidden=!shopBtn;$('go3').hidden=!resetBtn;
+function show(t,p,b,act,s,shopBtn,resetBtn){releaseAll();$('shopc').hidden=true;$('main').hidden=false;$('menu').hidden=true;$('go').hidden=false;$('go').disabled=false;$('go2').hidden=!shopBtn;$('go3').hidden=!resetBtn;
  $('ovt').textContent=t;$('ovp').textContent=p;$('go').textContent=b;$('ovs').textContent=s||'';goAct=act;$('ov').hidden=false}
 function showMenu(){$('shopc').hidden=true;$('main').hidden=false;$('ovt').innerHTML='the<span>tower</span>';$('ovp').textContent='Двенадцать этажей, каждый раз в новом порядке. Красное убивает. За пройденные этажи начисляются монеты — до 7 за башню.';
  $('go3').hidden=true;$('ovs').textContent=(best?'Рекорд: '+fmt(best)+'. ':'')+'Левая половина экрана — идти, правая — камера.';$('menu').hidden=false;$('go').hidden=true;$('go2').hidden=true;$('ov').hidden=false}
@@ -414,20 +414,22 @@ function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeo
 function pause(){if(mode!=='play')return;mode='pause';show('Пауза','Время стоит. Этаж '+(cp+1)+' из '+N+'.','Продолжить',()=>{mode='play'},'Застрял? «На старт этажа» вернёт к началу этого этажа.',true,true)}
 $('go3').addEventListener('click',()=>{au();spawn(cp);$('ov').hidden=true;goAct=null;mode='play';toast('Этаж '+(cp+1)+' · '+STAGES[order[Math.min(cp,N-1)]].name)});
 $('pause').addEventListener('click',pause);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(ac)ac.suspend().catch(()=>{})}else if(ac)ac.resume().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll();pause();if(ac)ac.suspend().catch(()=>{})}else if(ac)ac.resume().catch(()=>{})});
 
 /* ---------- input ---------- */
 const key={};let joy=null,look=null,jx=0,jy=0,jumpHeld=false,jumpEdge=false;
 const cv=ren.domElement;
 cv.addEventListener('pointerdown',e=>{au();if(mode!=='play')return;
- if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.5&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};$('joy').style.display='block';$('joy').style.left=e.clientX+'px';$('joy').style.top=e.clientY+'px';$('hintL').style.display='none'}
+ if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.5&&(!joy||joy.id!==e.pointerId)){joy={id:e.pointerId,x:e.clientX,y:e.clientY};$('joy').style.display='block';$('joy').style.left=e.clientX+'px';$('joy').style.top=e.clientY+'px';$('hintL').style.display='none'}
  else if(!look)look={id:e.pointerId,x:e.clientX,y:e.clientY};
  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{
  if(joy&&e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const d=Math.hypot(dx,dy),mx=isTab()?72:50;if(d>mx){dx*=mx/d;dy*=mx/d}jx=dx/mx;jy=-dy/mx;$('joy').firstElementChild.style.transform='translate('+dx+'px,'+dy+'px)'}
  else if(look&&e.pointerId===look.id){const k=e.pointerType==='mouse'?.006:isTab()?.0058:.008;yaw-=(e.clientX-look.x)*k;pitch=Math.max(-.15,Math.min(1.2,pitch+(e.clientY-look.y)*k));look.x=e.clientX;look.y=e.clientY}});
 function endP(e){if(joy&&e.pointerId===joy.id){joy=null;jx=jy=0;$('joy').style.display='none';$('joy').firstElementChild.style.transform=''}if(look&&e.pointerId===look.id)look=null}
-cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
+cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);cv.addEventListener('lostpointercapture',endP);
+function releaseAll(){joy=null;look=null;jx=jy=0;jumpHeld=false;jumpEdge=false;$('joy').style.display='none';$('joy').firstElementChild.style.transform='';$('jump').classList.remove('on');for(const k in key)key[k]=0}
+for(const ev of['touchend','touchcancel'])document.addEventListener(ev,e=>{if(!e.touches||e.touches.length===0)releaseAll()},{capture:true,passive:true});
 const jb=$('jump');
 jb.addEventListener('pointerdown',e=>{au();e.preventDefault();jumpHeld=true;jumpEdge=true;jb.classList.add('on')});
 for(const ev of['pointerup','pointercancel','pointerleave'])jb.addEventListener(ev,()=>{jumpHeld=false;jb.classList.remove('on')});
@@ -436,7 +438,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.code==='Enter
  au();key[e.code]=1;if(e.code==='Space'){e.preventDefault();if(!$('ov').hidden){if(!$('go').hidden&&!$('main').hidden)$('go').click();return}if(!jumpHeld)jumpEdge=true;jumpHeld=true}
  if(e.code==='KeyP'||e.code==='Escape')pause();if(e.code==='Enter'&&!$('ov').hidden&&!$('go').hidden&&!$('main').hidden)$('go').click()});
 addEventListener('keyup',e=>{key[e.code]=0;if(e.code==='Space')jumpHeld=false});
-addEventListener('blur',()=>{for(const k in key)key[k]=0;jumpHeld=false});
+addEventListener('blur',()=>releaseAll());
 
 /* ---------- physics ---------- */
 const ov=(b,x,y,z,e=0)=>x+PR>b.min[0]-e&&x-PR<b.max[0]+e&&y+PH>b.min[1]-e&&y<b.max[1]+e&&z+PR>b.min[2]-e&&z-PR<b.max[2]+e;
