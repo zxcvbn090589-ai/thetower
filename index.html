@@ -130,10 +130,10 @@ input:focus{outline:none;border-color:var(--acc)}
   <button id="shopx" class="alt">Назад</button>
  </div>
 </div>
-<script>window.TT_VER="4"</script>
-<script src="three.min.js?v=4"></script>
-<script src="mqtt.min.js?v=4"></script>
-<script src="net.js?v=4"></script>
+<script>window.TT_VER="5"</script>
+<script src="three.min.js?v=5"></script>
+<script src="mqtt.min.js?v=5"></script>
+<script src="net.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -329,7 +329,8 @@ const pl={x:-MID,y:0,z:-MID-2,vx:0,vy:0,vz:0,g:null,coy:0,buf:0,face:Math.PI/2};
 let mode='title',cp=0,tm=0,yaw=-Math.PI/2,pitch=.38,clock=0,best=0,muted=false,finT=null,earned=0;
 try{best=+localStorage.getItem('thetower-best')||0}catch(e){}
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-function spawn(k){pl.x=-MID;pl.z=-MID-2;pl.y=k*H+.01;pl.vx=pl.vy=pl.vz=0;pl.g=null;yaw=-Math.PI/2;pl.face=Math.PI/2}
+const spOff=[(Math.random()*2-1)*2.2,(Math.random()*2-1)*1.6];
+function spawn(k){pl.x=-MID+spOff[0];pl.z=-MID-2+spOff[1];pl.y=k*H+.01;pl.vx=pl.vy=pl.vz=0;pl.g=null;yaw=-Math.PI/2;pl.face=Math.PI/2}
 function reset(sd){build(sd);cp=0;tm=0;finT=null;earned=0;spawn(0);mode='play';$('ov').hidden=true;toast('Этаж 1 · '+STAGES[order[0]].name)}
 function newGame(){leaveRoom();reset((Date.now()^0x5f3759df)>>>0)}
 $('bar').innerHTML='<i id="mk"></i>'+Array.from({length:N-1},(_,k)=>'<b style="bottom:'+((k+1)/N*100)+'%"></b>').join('');
@@ -493,6 +494,8 @@ function update(dt){
  for(let i=0;i<n;i++){move('x',pl.vx*dt/n);move('z',pl.vz*dt/n);move('y',pl.vy*dt/n)}
  if(!pl.g&&wasG&&pl.vy<=0){move('y',-.06);if(!pl.g)pl.y+=.06}
  keepOut();
+ for(const o of others.values()){if(o.r!==round)continue;let dx=pl.x-o.x,dz=pl.z-o.z;const d=Math.hypot(dx,dz),mn=.62;
+  if(d<mn&&pl.y<o.y+1.6&&pl.y+1.6>o.y){if(d<1e-3){dx=Math.cos(clock*7);dz=Math.sin(clock*7)}const l=Math.hypot(dx,dz),push=Math.min(mn-d,6*dt+.02);move('x',dx/l*push);move('z',dz/l*push);keepOut()}}
  if(pl.g&&pl.g.bounce&&!wasG){pl.vy=pl.g.bounce*(wallet.on.spring&&wallet.own.spring?1.12:1);pl.g=null;sfx.boing()}
  if(pl.g&&pl.g.vanish&&!pl.g.vt)pl.g.vt=clock;
  for(const b of boxes)if(b.kill&&!(b.laser&&shieldOn())&&ov(b,pl.x,pl.y,pl.z,.02)){hurt();return}
